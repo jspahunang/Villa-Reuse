@@ -5,6 +5,8 @@ import { addItem } from "./data/systemStore.js";
 import { setActiveUser, addUserTransaction, addUserNotification } from "./data/profileData.js";
 import { syncNavigation } from "./components/navigation.js";
 import { mountLogout } from "./components/auth.js";
+import { requireAccess } from "./components/routeGuard.js";
+import { showToast } from "./components/toast.js";
 import type { Item, Category, ListingType, ItemCondition, CoinTransaction } from "./types.js";
 
 function requireElement<T extends HTMLElement>(id: string): T {
@@ -14,6 +16,7 @@ function requireElement<T extends HTMLElement>(id: string): T {
 }
 
 function bootstrap(): void {
+  if (!requireAccess("authenticated")) return;
   const activeUser = syncNavigation();
   mountLogout();
 
@@ -53,7 +56,7 @@ function bootstrap(): void {
   });
 
   const uploader = mountPhotoUploader(zone, photoInput, preview, uploadLabel, (msg) => {
-    alert(msg);
+    showToast(msg, { type: "warning" });
   });
 
   // Sample photo presets
@@ -100,13 +103,13 @@ function bootstrap(): void {
     const title = nameInput.value.trim();
     if (!title) {
       nameInput.focus();
-      alert("Please enter an item name.");
+      showToast("Please enter an item name.", { type: "warning" });
       return;
     }
 
     if (currentType === "Exchange" && !exchangeWishInput.value.trim()) {
       exchangeWishInput.focus();
-      alert("Please specify what you would like in exchange.");
+      showToast("Please specify what you would like in exchange.", { type: "warning" });
       return;
     }
 
@@ -169,10 +172,13 @@ function bootstrap(): void {
       title: `Listing published: ${title}`,
       message: `Your ${currentType.toLowerCase()} is now visible to the community. +${earnedCoins} ReUse Coins credited!`,
       tag: "Item",
+      type: "item",
     });
 
-    alert(`Success! "${title}" is now published as a ${currentType}. You earned ${earnedCoins} ReUse Coins!`);
-    window.location.href = "index.html";
+    showToast(`Success! "${title}" is now published as a ${currentType}. You earned ${earnedCoins} ReUse Coins!`, { type: "success" });
+    setTimeout(() => {
+      window.location.href = "index.html";
+    }, 800);
   });
 
   refreshCoins();

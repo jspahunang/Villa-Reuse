@@ -6,6 +6,7 @@ import { mountLogout } from "./components/auth.js";
 import { openActivityModal } from "./components/activityModal.js";
 import { openEditProfileModal } from "./components/editProfileModal.js";
 import { openEditAvatarModal } from "./components/editAvatarModal.js";
+import { requireAccess } from "./components/routeGuard.js";
 function requireElement(id) {
     const el = document.getElementById(id);
     if (!el)
@@ -13,6 +14,8 @@ function requireElement(id) {
     return el;
 }
 function bootstrap() {
+    if (!requireAccess("authenticated"))
+        return;
     const list = requireElement("activity-list");
     const editBtn = requireElement("edit-profile");
     function renderAll() {

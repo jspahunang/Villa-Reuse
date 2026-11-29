@@ -1,7 +1,8 @@
-import { createRequest, submitReport, deleteItem } from "../data/systemStore.js";
+import { createRequest, submitReport, deleteItem, hasUserRequestedItem, hasUserReportedItem } from "../data/systemStore.js";
 import { getActiveUser, addUserNotification } from "../data/profileData.js";
 import { openEditPhotoModal } from "./editPhotoModal.js";
 import { openEditItemModal } from "./editItemModal.js";
+import { showToast, showConfirm } from "./toast.js";
 function escapeHtml(value) {
     const div = document.createElement("div");
     div.textContent = value;
@@ -11,6 +12,7 @@ export function openItemModal(item, onUpdate) {
     const activeUser = getActiveUser();
     const isDonor = activeUser.name === item.donorName;
     const isExchange = item.listingType === "Exchange";
+    const hasActiveRequest = hasUserRequestedItem(activeUser.id, item.id);
     let modalOverlay = document.getElementById("item-modal-overlay");
     if (!modalOverlay) {
         modalOverlay = document.createElement("div");
@@ -33,13 +35,6 @@ export function openItemModal(item, onUpdate) {
             <span class="card__status badge--status-${(item.status || "available").toLowerCase()}">${escapeHtml(item.status)}</span>
             <span class="card__type-pill ${isExchange ? "badge--exchange" : "badge--donation"}">${isExchange ? "Exchange Item" : "Free Donation"}</span>
           </div>
-          ${isDonor
-        ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:10px; width:100%;">
-                   <button class="btn btn--solid btn--xs" id="item-modal-edit-details-btn" type="button" style="width:100%; display:flex; align-items:center; justify-content:center; gap:6px;">✏️ Edit Listing Details</button>
-                   <button class="btn btn--outline btn--xs" id="item-modal-edit-photo-btn" type="button" style="width:100%; display:flex; align-items:center; justify-content:center; gap:6px;">📷 Change Picture</button>
-                   <button class="btn btn--danger btn--xs" id="item-modal-delete-btn" type="button" style="width:100%; display:flex; align-items:center; justify-content:center; gap:6px; color:#b23b2e; border:1px solid #fecaca; background:#fef2f2;">🗑️ Delete Listing</button>
-                 </div>`
-        : ""}
         </div>
 
         <div class="modal-info">
@@ -77,25 +72,38 @@ export function openItemModal(item, onUpdate) {
             <div class="modal-notice">
               <p>You posted this item as <strong>${escapeHtml(item.donorName)}</strong>. Manage incoming claims in <a href="requests.html">Request Management</a>.</p>
             </div>
+            <div style="display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap;">
+              <button class="btn btn--solid btn--sm" id="item-modal-edit-details-btn" type="button" style="display:inline-flex; align-items:center; gap:6px;">✏️ Edit Details</button>
+              <button class="btn btn--outline btn--sm" id="item-modal-edit-photo-btn" type="button" style="display:inline-flex; align-items:center; gap:6px;">📷 Change Picture</button>
+              <button class="btn btn--danger-outline btn--sm" id="item-modal-delete-btn" type="button" style="display:inline-flex; align-items:center; gap:6px;">🗑️ Delete Listing</button>
+            </div>
           `
-        : item.status !== "Available" && item.status !== "Requested"
+        : hasActiveRequest
             ? `
+            <div class="modal-notice modal-notice--info" style="border-left: 3px solid #0284c7; background: #f0f9ff; padding: 12px; border-radius: var(--radius-sm); margin-bottom: 16px;">
+              <p style="margin: 0; color: #0369a1; font-size: 13px;">
+                <strong>Request Already Active:</strong> You have an active request submitted for this item. Track its progress in <a href="requests.html" style="font-weight: 700; color: #0284c7; text-decoration: underline;">Request Management</a>.
+              </p>
+            </div>
+          `
+            : item.status !== "Available" && item.status !== "Requested"
+                ? `
             <div class="modal-notice modal-notice--warning">
               <p>This item is currently <strong>${escapeHtml(item.status)}</strong> and not accepting new requests.</p>
             </div>
           `
-            : `
+                : `
             <form class="request-form" id="item-request-form">
               <h3 class="form-heading">Request this item</h3>
               
               ${isExchange
-                ? `
+                    ? `
                 <div class="field">
                   <label class="field__label" for="exchange-offer">What will you offer in exchange? <span class="req">*</span></label>
                   <input class="field__input" id="exchange-offer" required placeholder="e.g. Desk lamp, set of art pens, etc." />
                 </div>
               `
-                : ""}
+                    : ""}
 
               <div class="field">
                 <label class="field__label" for="request-note">Message to Donor / Provider</label>
@@ -188,7 +196,7 @@ export function openItemModal(item, onUpdate) {
     const deleteListingBtn = modalOverlay.querySelector("#item-modal-delete-btn");
     if (deleteListingBtn) {
         deleteListingBtn.addEventListener("click", () => {
-            if (confirm(`Are you sure you want to permanently delete "${item.title}"?`)) {
+            showConfirm(`Permanently delete "${item.title}"? This cannot be undone.`, () => {
                 deleteItem(item.id, activeUser.name);
                 addUserNotification(activeUser.id, {
                     title: "Listing Removed",
@@ -198,7 +206,7 @@ export function openItemModal(item, onUpdate) {
                 closeModal();
                 if (onUpdate)
                     onUpdate();
-            }
+            }, { confirmDanger: true });
         });
     }
     // Edit photo button for donor
@@ -224,7 +232,7 @@ export function openItemModal(item, onUpdate) {
             const noteInput = modalOverlay?.querySelector("#request-note");
             const pickupInput = modalOverlay?.querySelector("#request-pickup");
             if (isExchange && offerInput && !offerInput.value.trim()) {
-                alert("Please describe what item you offer in exchange.");
+                showToast("Please describe what item you offer in exchange.", { type: "warning" });
                 offerInput.focus();
                 return;
             }
@@ -243,7 +251,11 @@ export function openItemModal(item, onUpdate) {
                 status: "Pending",
                 createdAt: "Just now",
             };
-            createRequest(newReq);
+            const result = createRequest(newReq);
+            if (!result.success) {
+                showToast(result.error ?? "Unable to submit request.", { type: "error" });
+                return;
+            }
             // Notify the item donor
             addUserNotification(item.donorId, {
                 title: `Incoming ${newReq.type}`,
@@ -256,7 +268,7 @@ export function openItemModal(item, onUpdate) {
                 message: `Your ${newReq.type.toLowerCase()} for "${item.title}" was submitted to ${item.donorName}.`,
                 tag: "Claim",
             });
-            alert(`Success! Your ${newReq.type.toLowerCase()} has been sent to ${item.donorName}. Track its status in Request Management.`);
+            showToast(`Request sent to ${item.donorName}! Track it in Request Management.`, { type: "success" });
             closeModal();
             if (onUpdate)
                 onUpdate();
@@ -267,20 +279,40 @@ export function openItemModal(item, onUpdate) {
     if (reportForm) {
         reportForm.addEventListener("submit", (e) => {
             e.preventDefault();
+            if (isDonor) {
+                showToast("You cannot report your own listing.", { type: "warning" });
+                return;
+            }
+            if (hasUserReportedItem(activeUser.id, item.id)) {
+                showToast("You already have an active report under review for this item.", { type: "info" });
+                return;
+            }
             const reasonSelect = modalOverlay?.querySelector("#report-reason");
             const detailsInput = modalOverlay?.querySelector("#report-details");
             const newReport = {
                 id: `rep_${Date.now()}`,
                 itemId: item.id,
                 itemTitle: item.title,
+                reporterId: activeUser.id,
                 reporterName: activeUser.name,
                 reason: reasonSelect?.value || "Misleading description",
                 details: detailsInput?.value.trim() || "Reported for community review.",
-                status: "Open",
+                status: "Pending",
                 createdAt: "Just now",
             };
-            submitReport(newReport);
-            alert(`Thank you, ${activeUser.name}. Your report on "${item.title}" has been submitted to the Community Moderator queue.`);
+            const res = submitReport(newReport);
+            if (!res.success) {
+                showToast(res.error ?? "Unable to submit report.", { type: "error" });
+                return;
+            }
+            // Notify community moderators of new report
+            addUserNotification("usr_moderator", {
+                title: "New Listing Flagged",
+                message: `Listing "${item.title}" was flagged for "${newReport.reason}" by ${activeUser.name}.`,
+                tag: "Moderation",
+                type: "moderation",
+            });
+            showToast(`Thank you! Report submitted. Our community moderators will review "${item.title}".`, { type: "info" });
             closeModal();
         });
     }

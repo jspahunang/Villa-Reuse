@@ -1,6 +1,7 @@
-import { DEMO_USERS, setActiveUser, getActiveUser, getRegisteredUsers, } from "./data/profileData.js";
+import { DEMO_USERS, setActiveUser, getActiveUser, logoutUser, getRegisteredUsers, } from "./data/profileData.js";
 import { getUsers } from "./data/systemStore.js";
 import { syncNavigation } from "./components/navigation.js";
+import { isLoggedIn } from "./components/routeGuard.js";
 const DEMO_PASSWORD = "villa2026";
 const ROLE_HOME = {
     member: "index.html",
@@ -83,6 +84,16 @@ function openForgotPasswordModal(onFillPassword) {
 }
 function bootstrap() {
     syncNavigation();
+    // If user requested account switch or logout, clear session
+    if (window.location.search.includes("switch=1") || window.location.search.includes("logout=1")) {
+        logoutUser();
+        syncNavigation();
+    }
+    else if (isLoggedIn()) {
+        // If already logged in, skip the login page and go to home
+        window.location.href = "index.html";
+        return;
+    }
     const form = document.getElementById("login-form");
     if (!(form instanceof HTMLFormElement))
         return;
@@ -168,17 +179,19 @@ function bootstrap() {
             passwordInput.focus();
             return;
         }
-        // Match user by email
+        // Match user by email — track source to enforce correct password policy
         let matchedUser;
         let expectedPassword = DEMO_PASSWORD;
-        // 1. Check in DEMO_USERS
+        let isDemoUser = false;
+        // 1. Check in DEMO_USERS (always require DEMO_PASSWORD)
         for (const key of Object.keys(DEMO_USERS)) {
             if (DEMO_USERS[key].email.toLowerCase() === email) {
                 matchedUser = DEMO_USERS[key];
+                isDemoUser = true;
                 break;
             }
         }
-        // 2. Check registered users registry
+        // 2. Check registered users registry (require their own password only)
         if (!matchedUser) {
             const registered = getRegisteredUsers();
             const rec = registered.find((r) => r.profile.email.toLowerCase() === email);
@@ -225,9 +238,17 @@ function bootstrap() {
             emailInput.focus();
             return;
         }
-        // Validate password: demo password or user's registered password
-        if (pass !== expectedPassword && pass !== DEMO_PASSWORD) {
-            showAlert("That password does not match this account. For demo access, use: villa2026", true);
+        // Password validation:
+        // - Demo users: only DEMO_PASSWORD is accepted
+        // - Registered / other users: only their own saved password is accepted
+        const passwordOk = isDemoUser
+            ? pass === DEMO_PASSWORD
+            : pass === expectedPassword;
+        if (!passwordOk) {
+            const hint = isDemoUser
+                ? "Demo accounts use the shared password: villa2026"
+                : "That password does not match. Please check your password and try again.";
+            showAlert(hint, true);
             passwordInput.focus();
             return;
         }

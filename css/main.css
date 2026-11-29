@@ -13,7 +13,6 @@
 @import "components/item-card.css";
 @import "components/sidebar-card.css";
 @import "components/privacy-banner.css";
-
 /* /donate page */
 @import "layout/page-shell.css";
 @import "components/form-section.css";
@@ -24,7 +23,7 @@
 @import "layout/impact-shell.css";
 @import "components/stat-card.css";
 @import "components/contributors-card.css";
-@import "components/trees-row.css";
+@import "components/trees-rows.css";
 @import "components/chain-card.css";
 @import "components/insight-banner.css";
 
@@ -41,5 +40,7 @@
 @import "components/status-badges.css";
 @import "components/modal.css";
 @import "components/management-tables.css";
+@import "components/toast.css";
+@import "components/feedback-states.css";
 
 

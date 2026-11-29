@@ -1,8 +1,11 @@
-import { getActiveUser, setActiveUser, toggleUserFavorite, getUserTransactions, getUserNotifications, getUserFavoriteItems, markNotificationRead, markAllNotificationsRead, deleteNotification, addUserTransaction, addUserNotification, } from "../data/profileData.js";
-import { getItems, getRequests, getReports, getAuditLogs, updateItemStatus, setItemHidden, updateRequestStatus, } from "../data/systemStore.js";
+import { getActiveUser, toggleUserFavorite, getUserTransactions, getUserNotifications, getUserFavoriteItems, markNotificationRead, markAllNotificationsRead, deleteNotification, addUserNotification, } from "../data/profileData.js";
+import { awardTransactionCoins } from "../data/coinService.js";
+import { getItems, getRequests, getReports, getAuditLogs, updateItemStatus, setItemHidden, updateRequestStatus, cancelRequest, } from "../data/systemStore.js";
 import { openItemModal } from "./itemModal.js";
 import { openEditPhotoModal } from "./editPhotoModal.js";
 import { openEditItemModal } from "./editItemModal.js";
+import { syncNavigation } from "./navigation.js";
+import { showToast, showConfirm } from "./toast.js";
 function escapeHtml(value) {
     const div = document.createElement("div");
     div.textContent = value;
@@ -260,7 +263,7 @@ function buildClaimsHtml(user, activeTab) {
                   </button>
                 </div>
               `
-                : isIncoming && req.status === "Accepted"
+                : isIncoming && (req.status === "Accepted" || req.status === "Reserved")
                     ? `
                 <div class="act-req-card__actions">
                   <button class="btn btn--solid btn--sm" type="button" data-action="complete-req" data-id="${req.id}">
@@ -268,7 +271,15 @@ function buildClaimsHtml(user, activeTab) {
                   </button>
                 </div>
               `
-                    : ""}
+                    : !isIncoming && (req.status === "Pending" || req.status === "Accepted" || req.status === "Reserved")
+                        ? `
+                <div class="act-req-card__actions">
+                  <button class="btn btn--outline btn--sm" type="button" data-action="cancel-req" data-id="${req.id}" style="color:#b91c1c; border-color:#fca5a5;">
+                    Cancel Request
+                  </button>
+                </div>
+              `
+                        : ""}
             </div>
           `;
         })
@@ -396,6 +407,7 @@ function buildTransactionsHtml(user, filter = "all") {
         : filteredTxs
             .map((tx) => {
             const isEarned = tx.type === "earned";
+            const reason = tx.reason;
             return `
               <div class="act-tx-row">
                 <span class="act-tx-badge ${isEarned ? "act-tx-badge--earned" : "act-tx-badge--spent"}">
@@ -406,6 +418,7 @@ function buildTransactionsHtml(user, filter = "all") {
                     <span class="act-tx-title">${escapeHtml(tx.title)}</span>
                     <span class="card__tag">${escapeHtml(tx.category)}</span>
                   </div>
+                  ${reason ? `<span class="act-tx-reason">${escapeHtml(reason)}</span>` : ""}
                   <span class="act-tx-date">${escapeHtml(tx.date)}</span>
                 </div>
               </div>
@@ -417,6 +430,11 @@ function buildTransactionsHtml(user, filter = "all") {
     <div class="act-tip-box">
       <strong>💡 How to earn more ReUse Coins:</strong>
       <span>Post unwanted usable goods, complete verified community handovers, or participate in local neighborhood cleanups!</span>
+    </div>
+
+    <div class="act-disclosure-box">
+      <strong>ⓘ Non-Monetary Notice:</strong>
+      <span>ReUse Coins are non-monetary community appreciation tokens. They hold zero cash value, cannot be redeemed for fiat currency or financial payout, and serve only to recognise neighbours who keep goods in active circulation.</span>
     </div>
   `;
 }
@@ -497,7 +515,7 @@ function buildNotificationsHtml(user, activeTab) {
 // ========================================================================
 function buildModerationHtml() {
     const reports = getReports();
-    const openReports = reports.filter((r) => r.status === "Open");
+    const openReports = reports.filter((r) => r.status === "Pending" || r.status === "Under Review");
     return `
     <div class="act-header">
       <div class="act-header__left">
@@ -653,11 +671,13 @@ function attachActivityListeners(activityId, user, onUpdate) {
     container.querySelectorAll('[data-action="delete-item"]').forEach((btn) => {
         btn.onclick = () => {
             const itemId = btn.dataset.id;
-            if (itemId && confirm("Are you sure you want to remove this item listing?")) {
-                setItemHidden(itemId, true);
-                renderActivityContent("donations", user, onUpdate);
-                if (onUpdate)
-                    onUpdate();
+            if (itemId) {
+                showConfirm("Remove this item listing?", () => {
+                    setItemHidden(itemId, true);
+                    renderActivityContent("donations", user, onUpdate);
+                    if (onUpdate)
+                        onUpdate();
+                }, { confirmDanger: true });
             }
         };
     });
@@ -674,14 +694,18 @@ function attachActivityListeners(activityId, user, onUpdate) {
         btn.onclick = () => {
             const reqId = btn.dataset.id;
             if (reqId) {
-                const updated = updateRequestStatus(reqId, "Accepted", user.name);
-                if (updated) {
-                    addUserNotification(updated.requesterId, {
-                        title: "Request Approved!",
-                        message: `${user.name} approved your request for "${updated.itemTitle}". Ready for pickup.`,
-                        tag: "Claim",
-                    });
+                const res = updateRequestStatus(reqId, "Accepted", user.name);
+                if (!res.success) {
+                    showToast(res.error ?? "Unable to accept request.", { type: "error" });
+                    return;
                 }
+                const updated = res.request;
+                addUserNotification(updated.requesterId, {
+                    title: "Request Approved!",
+                    message: `${user.name} approved your request for "${updated.itemTitle}". Ready for pickup.`,
+                    tag: "Claim",
+                });
+                showToast(`Request for "${updated.itemTitle}" accepted! Item is now Reserved.`, { type: "success" });
                 container.innerHTML = buildClaimsHtml(user, "incoming");
                 attachActivityListeners("claims", user, onUpdate);
                 if (onUpdate)
@@ -694,18 +718,24 @@ function attachActivityListeners(activityId, user, onUpdate) {
         btn.onclick = () => {
             const reqId = btn.dataset.id;
             if (reqId) {
-                const updated = updateRequestStatus(reqId, "Rejected", user.name);
-                if (updated) {
+                showConfirm("Decline this request?", () => {
+                    const res = updateRequestStatus(reqId, "Rejected", user.name);
+                    if (!res.success) {
+                        showToast(res.error ?? "Unable to decline request.", { type: "error" });
+                        return;
+                    }
+                    const updated = res.request;
                     addUserNotification(updated.requesterId, {
                         title: "Request Declined",
                         message: `${user.name} declined the request for "${updated.itemTitle}".`,
                         tag: "Claim",
+                        type: "rejected",
                     });
-                }
-                container.innerHTML = buildClaimsHtml(user, "incoming");
-                attachActivityListeners("claims", user, onUpdate);
-                if (onUpdate)
-                    onUpdate();
+                    container.innerHTML = buildClaimsHtml(user, "incoming");
+                    attachActivityListeners("claims", user, onUpdate);
+                    if (onUpdate)
+                        onUpdate();
+                }, { confirmDanger: true });
             }
         };
     });
@@ -714,40 +744,55 @@ function attachActivityListeners(activityId, user, onUpdate) {
         btn.onclick = () => {
             const reqId = btn.dataset.id;
             if (reqId) {
-                const updated = updateRequestStatus(reqId, "Completed", user.name);
-                if (updated) {
-                    const now = new Date();
-                    const dateStr = `${now.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}`;
-                    addUserTransaction(updated.requesterId, {
-                        id: `tx_${Date.now()}_req`,
-                        userId: updated.requesterId,
-                        type: "earned",
-                        amount: 15,
-                        title: `Completed transfer: ${updated.itemTitle}`,
-                        category: "Exchange Bonus",
-                        date: dateStr,
-                    });
-                    addUserTransaction(user.id, {
-                        id: `tx_${Date.now()}_don`,
-                        userId: user.id,
-                        type: "earned",
-                        amount: 15,
-                        title: `Completed handoff: ${updated.itemTitle}`,
-                        category: "Exchange Bonus",
-                        date: dateStr,
-                    });
-                    user.coins += 15;
-                    setActiveUser(user);
-                    addUserNotification(updated.requesterId, {
-                        title: "Transfer Completed!",
-                        message: `Exchange for "${updated.itemTitle}" completed. +15 ReUse Coins credited!`,
-                        tag: "Exchange",
-                    });
+                const res = updateRequestStatus(reqId, "Completed", user.name);
+                if (!res.success) {
+                    showToast(res.error ?? "Unable to complete request.", { type: "error" });
+                    return;
                 }
+                const updated = res.request;
+                // Award coins via idempotent service (prevents duplicate rewards)
+                const coinRes = awardTransactionCoins({ request: updated, actorName: user.name });
+                if (coinRes.alreadyRewarded) {
+                    showToast(`Transfer for "${updated.itemTitle}" completed! Coins were already credited for this handoff.`, { type: "info", duration: 5000 });
+                }
+                else if (coinRes.success) {
+                    showToast(`Transfer for "${updated.itemTitle}" completed! +${coinRes.donorReward} ReUse Coins credited. 🎉`, { type: "success", duration: 6000 });
+                }
+                else {
+                    showToast(`Transfer for "${updated.itemTitle}" marked as complete.`, { type: "success" });
+                }
+                syncNavigation(user); // refresh coin counter in header immediately
                 container.innerHTML = buildClaimsHtml(user, "incoming");
                 attachActivityListeners("claims", user, onUpdate);
                 if (onUpdate)
                     onUpdate();
+            }
+        };
+    });
+    // Cancel request (for requester)
+    container.querySelectorAll('[data-action="cancel-req"]').forEach((btn) => {
+        btn.onclick = () => {
+            const reqId = btn.dataset.id;
+            if (reqId) {
+                showConfirm("Cancel this request?", () => {
+                    const res = cancelRequest(reqId, user.name);
+                    if (!res.success) {
+                        showToast(res.error ?? "Unable to cancel request.", { type: "error" });
+                        return;
+                    }
+                    const updated = res.request;
+                    addUserNotification(updated.donorId, {
+                        title: "Request Cancelled",
+                        message: `${user.name} cancelled their request for "${updated.itemTitle}".`,
+                        tag: "Requests",
+                        type: "cancelled",
+                    });
+                    showToast(`Your request for "${updated.itemTitle}" has been cancelled.`, { type: "info" });
+                    container.innerHTML = buildClaimsHtml(user, "sent");
+                    attachActivityListeners("claims", user, onUpdate);
+                    if (onUpdate)
+                        onUpdate();
+                });
             }
         };
     });
@@ -785,6 +830,7 @@ function attachActivityListeners(activityId, user, onUpdate) {
             const notifId = btn.dataset.id;
             if (notifId) {
                 markNotificationRead(user.id, notifId);
+                showToast("Notification marked as read.", { type: "info" });
                 renderActivityContent("notifications", user, onUpdate);
                 if (onUpdate)
                     onUpdate();
@@ -794,6 +840,7 @@ function attachActivityListeners(activityId, user, onUpdate) {
     // Notifications: mark all as read
     container.querySelector('[data-action="mark-all-read"]')?.addEventListener("click", () => {
         markAllNotificationsRead(user.id);
+        showToast("All notifications marked as read.", { type: "success" });
         renderActivityContent("notifications", user, onUpdate);
         if (onUpdate)
             onUpdate();
@@ -804,6 +851,7 @@ function attachActivityListeners(activityId, user, onUpdate) {
             const notifId = btn.dataset.id;
             if (notifId) {
                 deleteNotification(user.id, notifId);
+                showToast("Notification dismissed.", { type: "info" });
                 renderActivityContent("notifications", user, onUpdate);
                 if (onUpdate)
                     onUpdate();

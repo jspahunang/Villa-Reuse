@@ -6,6 +6,7 @@ import type { SortOption } from "./components/itemGrid.js";
 import { openItemModal } from "./components/itemModal.js";
 import { syncNavigation } from "./components/navigation.js";
 import { mountLogout } from "./components/auth.js";
+import { requireAccess } from "./components/routeGuard.js";
 import type { CategoryFilter, Item } from "./types.js";
 
 function requireElement<T extends HTMLElement>(id: string): T {
@@ -15,6 +16,8 @@ function requireElement<T extends HTMLElement>(id: string): T {
 }
 
 function bootstrap(): void {
+  // Session guard: redirect to login if not authenticated
+  if (!requireAccess("authenticated")) return;
   syncNavigation();
   mountLogout();
   const grid = requireElement<HTMLElement>("item-grid");

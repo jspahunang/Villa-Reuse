@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -92,20 +92,53 @@
       </div>
 
       <div class="stats-summary-grid">
-        <div class="summary-card">
-          <p class="summary-card__label">Open Reports</p>
-          <p class="summary-card__value" id="stat-open-reports">0</p>
-          <p class="summary-card__sub">Needs verification</p>
+        <div class="summary-card" style="border-left: 4px solid #b07d1e;">
+          <p class="summary-card__label">Pending Review</p>
+          <p class="summary-card__value" id="stat-pending-reports">0</p>
+          <p class="summary-card__sub">Requires moderator attention</p>
         </div>
-        <div class="summary-card">
+        <div class="summary-card" style="border-left: 4px solid #3b82f6;">
+          <p class="summary-card__label">Under Review</p>
+          <p class="summary-card__value" id="stat-under-review-reports">0</p>
+          <p class="summary-card__sub">Investigation in progress</p>
+        </div>
+        <div class="summary-card" style="border-left: 4px solid #1f7a3f;">
+          <p class="summary-card__label">Resolved Actions</p>
+          <p class="summary-card__value" id="stat-resolved-reports">0</p>
+          <p class="summary-card__sub">Enforced / actions taken</p>
+        </div>
+        <div class="summary-card" style="border-left: 4px solid #64748b;">
           <p class="summary-card__label">Dismissed / Safe</p>
           <p class="summary-card__value" id="stat-dismissed-reports">0</p>
-          <p class="summary-card__sub">Verified authentic</p>
+          <p class="summary-card__sub">Verified compliant</p>
         </div>
-        <div class="summary-card">
-          <p class="summary-card__label">Listings Removed</p>
-          <p class="summary-card__value" id="stat-removed-reports">0</p>
-          <p class="summary-card__sub">Filtered from public</p>
+      </div>
+
+      <div class="moderation-controls" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin: 24px 0 16px;">
+        <div class="tabs-nav" role="tablist" style="margin-bottom:0;">
+          <button class="tab-btn tab-btn--active" id="tab-pending" type="button" role="tab" aria-selected="true">
+            Pending Queue <span class="tab-badge" id="badge-pending-count">0</span>
+          </button>
+          <button class="tab-btn" id="tab-all" type="button" role="tab" aria-selected="false">
+            All Reports
+          </button>
+          <button class="tab-btn" id="tab-resolved" type="button" role="tab" aria-selected="false">
+            Resolved History
+          </button>
+          <button class="tab-btn" id="tab-dismissed" type="button" role="tab" aria-selected="false">
+            Dismissed
+          </button>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px;">
+          <label for="filter-reason" style="font-size:12px; font-weight:600; color:var(--c-muted);">Filter Reason:</label>
+          <select id="filter-reason" class="field__input field__select" style="padding:6px 12px; font-size:12px; border-radius:var(--radius-sm); border:1px solid var(--c-border); background:#fff;">
+            <option value="All">All Reasons</option>
+            <option value="Damaged or unsafe item">⚠️ Damaged or unsafe item</option>
+            <option value="Inappropriate content">🚫 Inappropriate content</option>
+            <option value="Misleading description">ℹ️ Misleading description</option>
+            <option value="Duplicate / spam">📋 Duplicate / spam</option>
+          </select>
         </div>
       </div>
 

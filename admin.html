@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -92,48 +92,89 @@
       </div>
 
       <div class="stats-summary-grid">
-        <div class="summary-card">
-          <p class="summary-card__label">Community Users</p>
-          <p class="summary-card__value" id="stat-total-users">4</p>
-          <p class="summary-card__sub">Across 4 roles</p>
+        <div class="summary-card" style="border-left: 4px solid #1f6b3a;">
+          <p class="summary-card__label">Registered Residents</p>
+          <p class="summary-card__value" id="stat-total-users">0</p>
+          <p class="summary-card__sub" id="stat-users-sub">0 Active · 0 Suspended</p>
         </div>
-        <div class="summary-card">
-          <p class="summary-card__label">Active Listings</p>
-          <p class="summary-card__value" id="stat-total-items">6</p>
-          <p class="summary-card__sub">Donations & exchanges</p>
+        <div class="summary-card" style="border-left: 4px solid #3b82f6;">
+          <p class="summary-card__label">Item Listings</p>
+          <p class="summary-card__value" id="stat-total-items">0</p>
+          <p class="summary-card__sub" id="stat-items-sub">0 Public · 0 Hidden</p>
         </div>
-        <div class="summary-card">
-          <p class="summary-card__label">Requests Handled</p>
-          <p class="summary-card__value" id="stat-total-requests">3</p>
-          <p class="summary-card__sub">Community claims</p>
+        <div class="summary-card" style="border-left: 4px solid #8b5cf6;">
+          <p class="summary-card__label">Community Requests</p>
+          <p class="summary-card__value" id="stat-total-requests">0</p>
+          <p class="summary-card__sub" id="stat-requests-sub">0 Completed Handoffs</p>
         </div>
-        <div class="summary-card">
-          <p class="summary-card__label">Landfill Waste Saved</p>
-          <p class="summary-card__value" id="stat-total-waste">1,200 kg</p>
-          <p class="summary-card__sub">Collective impact</p>
+        <div class="summary-card" style="border-left: 4px solid #10b981;">
+          <p class="summary-card__label">Verified Waste Diverted</p>
+          <p class="summary-card__value" id="stat-total-waste">0 kg</p>
+          <p class="summary-card__sub">Calculated from actual items</p>
+        </div>
+        <div class="summary-card" style="border-left: 4px solid #f59e0b;">
+          <p class="summary-card__label">ReUse Coins Circulating</p>
+          <p class="summary-card__value" id="stat-total-coins">0</p>
+          <p class="summary-card__sub">Community token economy</p>
+        </div>
+        <div class="summary-card" style="border-left: 4px solid #ef4444;">
+          <p class="summary-card__label">Moderation Flags</p>
+          <p class="summary-card__value" id="stat-pending-flags">0</p>
+          <p class="summary-card__sub" id="stat-flags-sub">Open community reports</p>
         </div>
       </div>
 
       <div class="tabs-nav" role="tablist">
         <button class="tab-btn tab-btn--active" id="tab-users" type="button" role="tab" aria-selected="true">
-          User Records & Permissions
+          👥 User Records & Roles
+        </button>
+        <button class="tab-btn" id="tab-items" type="button" role="tab" aria-selected="false">
+          📦 Item Oversight
+        </button>
+        <button class="tab-btn" id="tab-categories" type="button" role="tab" aria-selected="false">
+          🏷️ Categories
+        </button>
+        <button class="tab-btn" id="tab-txs" type="button" role="tab" aria-selected="false">
+          🪙 Transaction Ledger
         </button>
         <button class="tab-btn" id="tab-logs" type="button" role="tab" aria-selected="false">
-          System Activity Audit Logs
+          📋 System Activity Logs
+        </button>
+        <button class="tab-btn" id="tab-announce" type="button" role="tab" aria-selected="false">
+          📢 Broadcast Announcements
         </button>
       </div>
 
-      <!-- Users View -->
+      <!-- 1. Users View -->
       <div id="users-view" class="data-table-wrapper">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+          <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:240px; max-width:400px;">
+            <input id="users-search" class="field__input" placeholder="Search resident by name or email..." style="width:100%; font-size:12px; padding:6px 12px;" />
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <select id="users-role-filter" class="field__input field__select" style="padding:6px 12px; font-size:12px; border-radius:var(--radius-sm); border:1px solid var(--c-border); background:#fff;">
+              <option value="All">All Roles</option>
+              <option value="Community Member">Community Member</option>
+              <option value="Item Donor / Provider">Item Donor / Provider</option>
+              <option value="Community Moderator">Community Moderator</option>
+              <option value="System Administrator">System Administrator</option>
+            </select>
+            <select id="users-status-filter" class="field__input field__select" style="padding:6px 12px; font-size:12px; border-radius:var(--radius-sm); border:1px solid var(--c-border); background:#fff;">
+              <option value="All">All Statuses</option>
+              <option value="Active">Active Only</option>
+              <option value="Suspended">Suspended Only</option>
+            </select>
+          </div>
+        </div>
         <table class="data-table">
           <thead>
             <tr>
               <th>Resident / User</th>
-              <th>Assigned Role</th>
+              <th>Assigned Role & Quick Reassign</th>
               <th>Neighborhood</th>
-              <th>Items Shared</th>
+              <th>Listings</th>
               <th>Status</th>
-              <th style="text-align:right;">Actions</th>
+              <th style="text-align:right;">Governance Actions</th>
             </tr>
           </thead>
           <tbody id="users-tbody">
@@ -142,8 +183,124 @@
         </table>
       </div>
 
-      <!-- Logs View -->
+      <!-- 2. Items Oversight View -->
+      <div id="items-view" class="data-table-wrapper" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+          <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:240px; max-width:400px;">
+            <input id="items-search" class="field__input" placeholder="Search listing by title, donor, or ID..." style="width:100%; font-size:12px; padding:6px 12px;" />
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <select id="items-status-filter" class="field__input field__select" style="padding:6px 12px; font-size:12px; border-radius:var(--radius-sm); border:1px solid var(--c-border); background:#fff;">
+              <option value="All">All Statuses</option>
+              <option value="Available">Available</option>
+              <option value="Requested">Requested</option>
+              <option value="Reserved">Reserved</option>
+              <option value="Completed">Completed</option>
+              <option value="Hidden">Hidden Only</option>
+            </select>
+            <select id="items-cat-filter" class="field__input field__select" style="padding:6px 12px; font-size:12px; border-radius:var(--radius-sm); border:1px solid var(--c-border); background:#fff;">
+              <option value="All">All Categories</option>
+              <option value="Clothing">Clothing</option>
+              <option value="School Supplies">School Supplies</option>
+              <option value="Household Items">Household Items</option>
+              <option value="Furniture">Furniture</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Kitchen Items">Kitchen Items</option>
+              <option value="Books">Books</option>
+              <option value="Appliances">Appliances</option>
+              <option value="Others">Others</option>
+            </select>
+          </div>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Listing Item</th>
+              <th>Provider / Donor</th>
+              <th>Category & Condition</th>
+              <th>Coin Value</th>
+              <th>Catalog Status</th>
+              <th style="text-align:right;">Administrative Actions</th>
+            </tr>
+          </thead>
+          <tbody id="items-tbody">
+            <!-- Rendered by admin.ts -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 3. Categories View -->
+      <div id="categories-view" class="data-table-wrapper" style="display:none;">
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; margin: 0 0 6px; color:var(--c-text);">Category Catalog & Distribution</h3>
+          <p style="font-size: 13px; color:var(--c-muted); margin:0;">
+            Platform inventory and circulation breakdown across all 10 supported item categories. Calculated from active community listings.
+          </p>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Active Listings</th>
+              <th>Circulating Coin Value</th>
+              <th>Completed Swaps</th>
+              <th>Catalog Share</th>
+              <th style="text-align:right;">System Status</th>
+            </tr>
+          </thead>
+          <tbody id="categories-tbody">
+            <!-- Rendered by admin.ts -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 4. Transactions Ledger View -->
+      <div id="txs-view" class="data-table-wrapper" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+          <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:240px; max-width:400px;">
+            <input id="txs-search" class="field__input" placeholder="Search transaction title, category, or resident..." style="width:100%; font-size:12px; padding:6px 12px;" />
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <select id="txs-type-filter" class="field__input field__select" style="padding:6px 12px; font-size:12px; border-radius:var(--radius-sm); border:1px solid var(--c-border); background:#fff;">
+              <option value="All">All Transaction Types</option>
+              <option value="earned">Coins Earned (+)</option>
+              <option value="spent">Coins Spent (-)</option>
+            </select>
+          </div>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Resident Account</th>
+              <th>Flow</th>
+              <th>Amount</th>
+              <th>Transaction Description</th>
+              <th>Category</th>
+            </tr>
+          </thead>
+          <tbody id="txs-tbody">
+            <!-- Rendered by admin.ts -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 5. Logs View -->
       <div id="logs-view" class="data-table-wrapper" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+          <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:240px; max-width:400px;">
+            <input id="logs-search" class="field__input" placeholder="Search audit logs by actor, action, or details..." style="width:100%; font-size:12px; padding:6px 12px;" />
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <select id="logs-role-filter" class="field__input field__select" style="padding:6px 12px; font-size:12px; border-radius:var(--radius-sm); border:1px solid var(--c-border); background:#fff;">
+              <option value="All">All Roles</option>
+              <option value="System Administrator">System Administrator</option>
+              <option value="Community Moderator">Community Moderator</option>
+              <option value="Item Donor / Provider">Item Donor / Provider</option>
+              <option value="Community Member">Community Member</option>
+            </select>
+          </div>
+        </div>
         <table class="data-table">
           <thead>
             <tr>
@@ -158,6 +315,39 @@
             <!-- Rendered by admin.ts -->
           </tbody>
         </table>
+      </div>
+
+      <!-- 6. Announcements View -->
+      <div id="announce-view" class="data-table-wrapper" style="display:none; padding: 28px; background: #fff; border-radius: var(--radius-md); border: 1px solid var(--c-border);">
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; margin: 0 0 6px; color:var(--c-text); display:flex; align-items:center; gap:8px;">
+            📢 Broadcast Community Announcement
+          </h3>
+          <p style="font-size: 13px; color:var(--c-muted); margin:0;">
+            Send an official platform announcement to all registered Villa-Reuse residents. Broadcasts appear in each resident's notifications feed and trigger real-time alerts.
+          </p>
+        </div>
+
+        <form id="announce-form" style="display: flex; flex-direction: column; gap: 16px; max-width: 640px;">
+          <div>
+            <label for="announce-title" style="display:block; font-size:12px; font-weight:700; margin-bottom:6px;">Announcement Title *</label>
+            <input id="announce-title" class="field__input" required placeholder="e.g. Villa Eco-Swap Meet This Saturday at Central Park" style="width:100%;" />
+          </div>
+
+          <div>
+            <label for="announce-message" style="display:block; font-size:12px; font-weight:700; margin-bottom:6px;">Announcement Message *</label>
+            <textarea id="announce-message" class="field__input" rows="4" required placeholder="Describe the announcement, schedule, or important guidelines..." style="width:100%;"></textarea>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:12px;">
+            <button class="btn btn--solid" type="submit" id="announce-submit-btn">
+              Send Announcement to All Users
+            </button>
+            <span id="announce-status" style="font-size:12px; color:var(--c-green-700); font-weight:600; display:none;">
+              ✅ Broadcast sent!
+            </span>
+          </div>
+        </form>
       </div>
     </main>
   </div>

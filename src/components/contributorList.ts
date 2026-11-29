@@ -8,10 +8,9 @@ export function createContributorRow(person: Contributor, index: number): HTMLEl
     <span class="contributor__avatar">${person.initials}</span>
     <span>
       <span class="contributor__name">${person.name}</span>
-      <p class="contributor__items">${person.itemsReused} items reused</p>
+      <p class="contributor__items">${person.itemsReused} item${person.itemsReused !== 1 ? "s" : ""} shared / completed</p>
     </span>
     <span class="contributor__figures">
-      <span class="contributor__figure">${person.kgSaved}<span>kg saved</span></span>
       <span class="contributor__figure">${person.coins}<span>coins</span></span>
     </span>
   `;

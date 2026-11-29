@@ -6,6 +6,7 @@ import { mountLogout } from "./components/auth.js";
 import { openActivityModal } from "./components/activityModal.js";
 import { openEditProfileModal } from "./components/editProfileModal.js";
 import { openEditAvatarModal } from "./components/editAvatarModal.js";
+import { requireAccess } from "./components/routeGuard.js";
 
 function requireElement<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -14,6 +15,7 @@ function requireElement<T extends HTMLElement>(id: string): T {
 }
 
 function bootstrap(): void {
+  if (!requireAccess("authenticated")) return;
   const list = requireElement<HTMLUListElement>("activity-list");
   const editBtn = requireElement<HTMLButtonElement>("edit-profile");
 

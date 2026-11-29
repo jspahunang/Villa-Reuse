@@ -1,4 +1,5 @@
 import { updateItem } from "../data/systemStore.js";
+import { showToast } from "./toast.js";
 function escapeHtml(value) {
     const div = document.createElement("div");
     div.textContent = value;
@@ -150,12 +151,12 @@ export function openEditPhotoModal(item, onSaved) {
         if (!file)
             return;
         if (!file.type.startsWith("image/")) {
-            alert("Please choose a valid JPG or PNG image.");
+            showToast("Please choose a valid JPG or PNG image.", { type: "warning" });
             fileInput.value = "";
             return;
         }
         if (file.size > 8 * 1024 * 1024) {
-            alert("Image is larger than 8MB. Please choose a smaller photo.");
+            showToast("Image is larger than 8MB. Please choose a smaller photo.", { type: "warning" });
             fileInput.value = "";
             return;
         }
@@ -176,6 +177,7 @@ export function openEditPhotoModal(item, onSaved) {
             e.stopPropagation();
             item.image = chosenImage;
             updateItem(item.id, { image: chosenImage });
+            showToast("Listing photo updated successfully!", { type: "success" });
             closeEditPhotoModal();
             if (onSaved)
                 onSaved(chosenImage);

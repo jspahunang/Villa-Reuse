@@ -5,6 +5,8 @@ import { addItem } from "./data/systemStore.js";
 import { setActiveUser, addUserTransaction, addUserNotification } from "./data/profileData.js";
 import { syncNavigation } from "./components/navigation.js";
 import { mountLogout } from "./components/auth.js";
+import { requireAccess } from "./components/routeGuard.js";
+import { showToast } from "./components/toast.js";
 function requireElement(id) {
     const el = document.getElementById(id);
     if (!el)
@@ -12,6 +14,8 @@ function requireElement(id) {
     return el;
 }
 function bootstrap() {
+    if (!requireAccess("authenticated"))
+        return;
     const activeUser = syncNavigation();
     mountLogout();
     const form = requireElement("donate-form");
@@ -44,7 +48,7 @@ function bootstrap() {
         exchangeWishInput.focus();
     });
     const uploader = mountPhotoUploader(zone, photoInput, preview, uploadLabel, (msg) => {
-        alert(msg);
+        showToast(msg, { type: "warning" });
     });
     // Sample photo presets
     document.querySelectorAll("#donate-photo-presets [data-preset]").forEach((btn) => {
@@ -84,12 +88,12 @@ function bootstrap() {
         const title = nameInput.value.trim();
         if (!title) {
             nameInput.focus();
-            alert("Please enter an item name.");
+            showToast("Please enter an item name.", { type: "warning" });
             return;
         }
         if (currentType === "Exchange" && !exchangeWishInput.value.trim()) {
             exchangeWishInput.focus();
-            alert("Please specify what you would like in exchange.");
+            showToast("Please specify what you would like in exchange.", { type: "warning" });
             return;
         }
         const earnedCoins = Number(coinAmount.textContent) || 20;
@@ -150,9 +154,12 @@ function bootstrap() {
             title: `Listing published: ${title}`,
             message: `Your ${currentType.toLowerCase()} is now visible to the community. +${earnedCoins} ReUse Coins credited!`,
             tag: "Item",
+            type: "item",
         });
-        alert(`Success! "${title}" is now published as a ${currentType}. You earned ${earnedCoins} ReUse Coins!`);
-        window.location.href = "index.html";
+        showToast(`Success! "${title}" is now published as a ${currentType}. You earned ${earnedCoins} ReUse Coins!`, { type: "success" });
+        setTimeout(() => {
+            window.location.href = "index.html";
+        }, 800);
     });
     refreshCoins();
 }

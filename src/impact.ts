@@ -1,9 +1,10 @@
-import { STAT_CARDS, getCommunityContributors, CHAIN_STATS, CHAIN_ID, PERIOD_LABEL } from "./data/impactData.js";
+import { getDynamicStatCards, getDynamicContributors, getDynamicChainStats, getPeriodLabel, CHAIN_ID } from "./data/impactData.js";
 import { createStatCard } from "./components/statCard.js";
 import { createContributorRow } from "./components/contributorList.js";
 import { createQrPattern, renderChainStats } from "./components/chainStats.js";
 import { syncNavigation } from "./components/navigation.js";
 import { mountLogout } from "./components/auth.js";
+import { requireAccess } from "./components/routeGuard.js";
 
 function requireElement<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -12,20 +13,22 @@ function requireElement<T extends HTMLElement>(id: string): T {
 }
 
 function bootstrap(): void {
+  if (!requireAccess("authenticated")) return;
   const activeUser = syncNavigation();
   mountLogout();
 
-  const statRow = requireElement<HTMLElement>("stat-row");
-  const list = requireElement<HTMLOListElement>("contributor-list");
-  const qr = requireElement<HTMLElement>("qr-code");
+  const statRow    = requireElement<HTMLElement>("stat-row");
+  const list       = requireElement<HTMLOListElement>("contributor-list");
+  const qr         = requireElement<HTMLElement>("qr-code");
   const chainStats = requireElement<HTMLElement>("chain-stats");
   const periodBadge = document.querySelector<HTMLElement>(".period-badge");
 
-  statRow.append(...STAT_CARDS.map(createStatCard));
-  list.append(...getCommunityContributors(activeUser).map(createContributorRow));
-  renderChainStats(chainStats, CHAIN_STATS);
+  // Use dynamic data calculated from real application records
+  statRow.append(...getDynamicStatCards().map(createStatCard));
+  list.append(...getDynamicContributors(activeUser).map(createContributorRow));
+  renderChainStats(chainStats, getDynamicChainStats());
   qr.style.backgroundImage = createQrPattern(CHAIN_ID);
-  if (periodBadge) periodBadge.textContent = PERIOD_LABEL;
+  if (periodBadge) periodBadge.textContent = getPeriodLabel();
 }
 
 bootstrap();

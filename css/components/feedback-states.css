@@ -1,0 +1,210 @@
+/* ============================================================
+   Villa-Reuse Feedback, Empty, & Loading States
+   Provides cohesive, modern UI feedback patterns across pages.
+   ============================================================ */
+
+/* ── Universal Empty State Container ── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 24px;
+  background: var(--c-surface);
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--radius-md);
+  margin: 16px 0;
+  width: 100%;
+}
+
+.empty-state--compact {
+  padding: 32px 16px;
+}
+
+.empty-state--transparent {
+  background: transparent;
+  border-style: none;
+  padding: 40px 16px;
+}
+
+.empty-state__icon-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--c-green-50);
+  border: 1px solid var(--c-green-100);
+  display: grid;
+  place-items: center;
+  color: var(--c-green-700);
+  margin-bottom: 16px;
+  font-size: 24px;
+}
+
+.empty-state__icon-wrap svg {
+  width: 26px;
+  height: 26px;
+  stroke: var(--c-green-700);
+}
+
+.empty-state__title {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--c-text);
+  margin-bottom: 6px;
+  letter-spacing: -0.01em;
+}
+
+.empty-state__text {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  color: var(--c-muted);
+  max-width: 420px;
+  line-height: 1.5;
+  margin-bottom: 18px;
+}
+
+.empty-state__action {
+  margin-top: 4px;
+}
+
+/* ── Modern Skeleton Loading Animations ── */
+@keyframes vrShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    #edeae2 25%,
+    #f6f4ee 37%,
+    #edeae2 63%
+  );
+  background-size: 400% 100%;
+  animation: vrShimmer 1.4s ease infinite;
+  border-radius: var(--radius-xs);
+  pointer-events: none;
+  user-select: none;
+}
+
+.skeleton-text {
+  height: 14px;
+  margin-bottom: 8px;
+  border-radius: 4px;
+}
+
+.skeleton-text--title {
+  height: 22px;
+  width: 60%;
+  margin-bottom: 12px;
+}
+
+.skeleton-text--sm {
+  height: 11px;
+  width: 40%;
+}
+
+.skeleton-img {
+  width: 100%;
+  height: 170px;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.skeleton-card {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.skeleton-card__body {
+  padding: 14px;
+}
+
+/* ── Inline Spinner for Buttons and Actions ── */
+@keyframes vrSpin {
+  to { transform: rotate(360deg); }
+}
+
+.spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  border-top-color: #fff;
+  animation: vrSpin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+.spinner--dark {
+  border-color: rgba(20, 35, 26, 0.2);
+  border-top-color: var(--c-green-700);
+}
+
+.spinner--sm {
+  width: 13px;
+  height: 13px;
+  border-width: 1.5px;
+}
+
+.btn--loading {
+  position: relative;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.btn--loading .btn__text {
+  opacity: 0.6;
+}
+
+/* ── Form Field Validation & State Feedback ── */
+.field--error .field__input {
+  border-color: var(--c-red) !important;
+  background-color: #fffbfa;
+}
+
+.field--error .field__input:focus {
+  box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.15) !important;
+}
+
+.field__error-msg {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  font-size: 11.5px;
+  color: var(--c-red);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.field--success .field__input {
+  border-color: var(--c-green-600);
+}
+
+/* ── Table Loading & Empty Cell Enhancements ── */
+.data-table td.cell--empty {
+  text-align: center;
+  padding: 42px 16px;
+  color: var(--c-muted);
+  font-size: 13px;
+}
+
+/* ── Micro-interactions ── */
+.interactive-hover {
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.interactive-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+}

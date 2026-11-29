@@ -10,6 +10,19 @@ export type Category =
   | "Clothes"
   | "Appliances";
 
+export const ALL_CATEGORIES: Category[] = [
+  "Clothing",
+  "School Supplies",
+  "Household Items",
+  "Furniture",
+  "Electronics",
+  "Kitchen Items",
+  "Books",
+  "Appliances",
+  "Clothes",
+  "Others",
+];
+
 export type CategoryFilter = "All" | Category;
 
 export type ItemCondition = "Like New" | "Good" | "Fair";
@@ -43,7 +56,13 @@ export interface Item {
   hidden?: boolean;
 }
 
-export type RequestStatus = "Pending" | "Accepted" | "Rejected" | "Completed";
+export type RequestStatus =
+  | "Pending"
+  | "Accepted"
+  | "Rejected"
+  | "Reserved"
+  | "Completed"
+  | "Cancelled";
 
 export interface ItemRequest {
   id: string;
@@ -61,17 +80,30 @@ export interface ItemRequest {
   createdAt: string;
 }
 
-export type ReportStatus = "Open" | "Dismissed" | "Listing Removed";
+export type ReportStatus = "Pending" | "Under Review" | "Resolved" | "Dismissed";
+
+export type ReportReason =
+  | "Damaged or unsafe item"
+  | "Inappropriate content"
+  | "Misleading description"
+  | "Duplicate / spam"
+  | "Prohibited item"
+  | "Other safety concern";
 
 export interface ListingReport {
   id: string;
   itemId: string;
   itemTitle: string;
+  reporterId?: string;
   reporterName: string;
-  reason: "Misleading description" | "Inappropriate content" | "Damaged or unsafe item" | "Duplicate / spam";
+  reason: ReportReason;
   details: string;
   status: ReportStatus;
   createdAt: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  resolutionAction?: "Listing Removed" | "Warning Issued" | "Dismissed" | "No Action Needed";
+  resolutionNote?: string;
 }
 
 export interface AuditLog {
@@ -109,7 +141,25 @@ export interface CoinTransaction {
   title: string;
   category: string;
   date: string;
+  userName?: string;
+  userRole?: string;
+  referenceId?: string; // Request or Item ID for duplicate prevention
+  reason?: string;      // Clear explanation of why coins were awarded
+  isNonMonetary?: boolean; // Reinforces non-monetary community appreciation status
 }
+
+export type NotificationType =
+  | "request"
+  | "accepted"
+  | "rejected"
+  | "cancelled"
+  | "completed"
+  | "coins"
+  | "warning"
+  | "system"
+  | "moderation"
+  | "item"
+  | "general";
 
 export interface UserNotification {
   id: string;
@@ -117,8 +167,12 @@ export interface UserNotification {
   title: string;
   message: string;
   date: string;
+  /** ISO timestamp for precise relative-time display and sorting */
+  timestamp?: string;
   read: boolean;
   tag?: string;
   link?: string;
+  /** Notification category — drives icon and colour in the panel */
+  type?: NotificationType;
 }
 

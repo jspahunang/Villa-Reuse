@@ -407,12 +407,18 @@
 
             <div class="field">
               <label class="field__label" for="signup-password">Password <span class="req">*</span></label>
-              <input class="field__input" id="signup-password" type="password" placeholder="Create a password" required />
+              <input class="field__input" id="signup-password" type="password" placeholder="Create a password (min. 6 chars)" required autocomplete="new-password" />
+
+            <div class="field">
+              <label class="field__label" for="signup-confirm-password">Confirm Password <span class="req">*</span></label>
+              <input class="field__input" id="signup-confirm-password" type="password" placeholder="Re-enter your password" required autocomplete="new-password" />
+            </div>
             </div>
 
             <div class="field">
               <label class="field__label" for="signup-neighborhood">Neighborhood / District <span class="req">*</span></label>
               <select class="field__input field__select" id="signup-neighborhood" required>
+                <option value="">— Select your neighborhood —</option>
                 <option value="Downtown Villa">Downtown Villa</option>
                 <option value="Villa Verde East">Villa Verde East</option>
                 <option value="Oakridge District">Oakridge District</option>
@@ -428,6 +434,7 @@
                 <option value="Community Member">Community Member (Borrow, browse & swap)</option>
                 <option value="Item Donor / Provider">Item Donor / Provider (List & share items)</option>
               </select>
+              <small style="color:var(--c-muted); font-size:11px; margin-top:4px; display:block;">&#x26A0; Moderator &amp; Admin roles are assigned by platform staff only. This is a local demo.</small>
             </div>
 
             <button class="btn btn--solid btn--lg" type="submit" id="signup-submit-btn" style="width:100%; margin-top:16px;">

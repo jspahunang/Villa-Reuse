@@ -1,13 +1,18 @@
-import { getRequests, updateRequestStatus } from "./data/systemStore.js";
+import { getRequests, updateRequestStatus, cancelRequest } from "./data/systemStore.js";
 import { syncNavigation } from "./components/navigation.js";
 import { mountLogout } from "./components/auth.js";
-import { setActiveUser, addUserTransaction, addUserNotification } from "./data/profileData.js";
+import { requireAccess } from "./components/routeGuard.js";
+import { addUserNotification } from "./data/profileData.js";
+import { showToast, showConfirm } from "./components/toast.js";
+import { awardTransactionCoins } from "./data/coinService.js";
 function escapeHtml(value) {
     const div = document.createElement("div");
     div.textContent = value;
     return div.innerHTML;
 }
 function bootstrap() {
+    if (!requireAccess("authenticated"))
+        return;
     const activeUser = syncNavigation();
     mountLogout();
     const tabIncoming = document.getElementById("tab-incoming");
@@ -85,7 +90,7 @@ function bootstrap() {
               <button class="btn--sm btn--danger" data-action="reject" data-id="${req.id}">Decline</button>
             `
                     : ""}
-            ${req.status === "Accepted"
+            ${req.status === "Accepted" || req.status === "Reserved"
                     ? `
               <button class="btn--sm btn--success" data-action="complete" data-id="${req.id}">Mark Completed</button>
             `
@@ -100,11 +105,29 @@ function bootstrap() {
               <span style="font-size:11px; color:#9b1c1c; font-weight:700;">Declined</span>
             `
                     : ""}
+            ${req.status === "Cancelled"
+                    ? `
+              <span style="font-size:11px; color:#6b7280; font-weight:700;">Cancelled by Requester</span>
+            `
+                    : ""}
           `
                 : `
-            <span style="font-size:12px; color:var(--c-muted);">
-              ${req.status === "Pending" ? "Awaiting provider response" : req.status === "Accepted" ? "Approved! Ready for pickup" : req.status === "Completed" ? "Exchange complete" : "Declined by provider"}
-            </span>
+            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+              <span style="font-size:12px; color:var(--c-muted);">
+                ${req.status === "Pending"
+                    ? "Awaiting provider response"
+                    : req.status === "Accepted" || req.status === "Reserved"
+                        ? "<strong style='color:var(--c-green-700);'>Approved! Ready for pickup</strong>"
+                        : req.status === "Completed"
+                            ? "<strong style='color:var(--c-green-700);'>Exchange complete (+15 Coins)</strong>"
+                            : req.status === "Cancelled"
+                                ? "<span style='color:#6b7280;'>Request cancelled</span>"
+                                : "<span style='color:#9b1c1c;'>Declined by provider</span>"}
+              </span>
+              ${req.status === "Pending" || req.status === "Accepted" || req.status === "Reserved"
+                    ? `<button class="btn--sm btn--outline" data-action="cancel" data-id="${req.id}" style="color:#b91c1c; border-color:#fca5a5; font-size:11px; padding:3px 8px;">Cancel Request</button>`
+                    : ""}
+            </div>
           `}
         </div>
       `;
@@ -115,72 +138,83 @@ function bootstrap() {
                 const completeBtn = card.querySelector('[data-action="complete"]');
                 if (acceptBtn) {
                     acceptBtn.addEventListener("click", () => {
-                        const updated = updateRequestStatus(req.id, "Accepted", activeUser.name);
-                        if (updated) {
-                            addUserNotification(updated.requesterId, {
-                                title: "Request Approved!",
-                                message: `${activeUser.name} accepted your request for "${updated.itemTitle}". Ready for pickup: ${updated.pickupTime}.`,
-                                tag: "Claim",
-                            });
+                        const res = updateRequestStatus(req.id, "Accepted", activeUser.name);
+                        if (!res.success) {
+                            showToast(res.error ?? "Unable to accept request.", { type: "error" });
+                            return;
                         }
-                        alert(`Request for "${req.itemTitle}" accepted! Item is now Reserved.`);
+                        const updated = res.request;
+                        addUserNotification(updated.requesterId, {
+                            title: "Request Approved!",
+                            message: `${activeUser.name} accepted your request for "${updated.itemTitle}". Ready for pickup: ${updated.pickupTime}.`,
+                            tag: "Claim",
+                        });
+                        showToast(`Request for "${req.itemTitle}" accepted! Item is now Reserved.`, { type: "success" });
                         render();
                     });
                 }
                 if (rejectBtn) {
                     rejectBtn.addEventListener("click", () => {
-                        if (confirm(`Decline request from ${req.requesterName}?`)) {
-                            const updated = updateRequestStatus(req.id, "Rejected", activeUser.name);
-                            if (updated) {
-                                addUserNotification(updated.requesterId, {
-                                    title: "Request Declined",
-                                    message: `${activeUser.name} declined the request for "${updated.itemTitle}".`,
-                                    tag: "Claim",
-                                });
+                        showConfirm(`Decline request from ${req.requesterName}?`, () => {
+                            const res = updateRequestStatus(req.id, "Rejected", activeUser.name);
+                            if (!res.success) {
+                                showToast(res.error ?? "Unable to decline request.", { type: "error" });
+                                return;
                             }
+                            const updated = res.request;
+                            addUserNotification(updated.requesterId, {
+                                title: "Request Declined",
+                                message: `${activeUser.name} declined the request for "${updated.itemTitle}".`,
+                                tag: "Claim",
+                            });
                             render();
-                        }
+                        }, { confirmDanger: true });
                     });
                 }
                 if (completeBtn) {
                     completeBtn.addEventListener("click", () => {
-                        const updated = updateRequestStatus(req.id, "Completed", activeUser.name);
-                        if (updated) {
-                            const now = new Date();
-                            const dateStr = `${now.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}`;
-                            addUserTransaction(updated.requesterId, {
-                                id: `tx_${Date.now()}_req`,
-                                userId: updated.requesterId,
-                                type: "earned",
-                                amount: 15,
-                                title: `Completed transfer: ${updated.itemTitle}`,
-                                category: "Exchange Bonus",
-                                date: dateStr,
-                            });
-                            addUserTransaction(activeUser.id, {
-                                id: `tx_${Date.now()}_don`,
-                                userId: activeUser.id,
-                                type: "earned",
-                                amount: 15,
-                                title: `Completed handoff: ${updated.itemTitle}`,
-                                category: "Exchange Bonus",
-                                date: dateStr,
-                            });
-                            activeUser.coins += 15;
-                            setActiveUser(activeUser);
-                            addUserNotification(updated.requesterId, {
-                                title: "Transfer Completed!",
-                                message: `Exchange for "${updated.itemTitle}" completed. +15 ReUse Coins credited!`,
-                                tag: "Exchange",
-                            });
-                            addUserNotification(activeUser.id, {
-                                title: "Handoff Completed!",
-                                message: `Transfer for "${updated.itemTitle}" marked complete. +15 ReUse Coins bonus credited!`,
-                                tag: "Exchange",
-                            });
+                        const res = updateRequestStatus(req.id, "Completed", activeUser.name);
+                        if (!res.success) {
+                            showToast(res.error ?? "Unable to complete request.", { type: "error" });
+                            return;
                         }
-                        alert(`Great work! Transfer for "${req.itemTitle}" marked Completed. ReUse impact recorded!`);
+                        const updated = res.request;
+                        // Award coins via idempotent service (prevents duplicate rewards)
+                        const coinRes = awardTransactionCoins({ request: updated, actorName: activeUser.name });
+                        if (coinRes.alreadyRewarded) {
+                            showToast(`Transfer for "${req.itemTitle}" completed! Coins were already credited for this handoff.`, { type: "info", duration: 5000 });
+                        }
+                        else if (coinRes.success) {
+                            showToast(`Transfer for "${req.itemTitle}" completed! +${coinRes.donorReward} ReUse Coins credited. 🎉`, { type: "success", duration: 6000 });
+                        }
+                        else {
+                            showToast(`Transfer for "${req.itemTitle}" marked as complete.`, { type: "success" });
+                        }
+                        syncNavigation(activeUser); // refresh coin counter in header
                         render();
+                    });
+                }
+            }
+            else {
+                // Bind actions for requester (e.g. Cancel Request)
+                const cancelBtn = card.querySelector('[data-action="cancel"]');
+                if (cancelBtn) {
+                    cancelBtn.addEventListener("click", () => {
+                        showConfirm(`Cancel your request for "${req.itemTitle}"?`, () => {
+                            const res = cancelRequest(req.id, activeUser.name);
+                            if (!res.success) {
+                                showToast(res.error ?? "Unable to cancel request.", { type: "error" });
+                                return;
+                            }
+                            const updated = res.request;
+                            addUserNotification(updated.donorId, {
+                                title: "Request Cancelled",
+                                message: `${activeUser.name} cancelled their request for "${updated.itemTitle}".`,
+                                tag: "Requests",
+                            });
+                            showToast(`Your request for "${req.itemTitle}" has been cancelled.`, { type: "info" });
+                            render();
+                        }, { confirmDanger: true });
                     });
                 }
             }

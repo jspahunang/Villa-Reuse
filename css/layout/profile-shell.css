@@ -17,7 +17,8 @@
   align-items: start;
 }
 
-.btn--outline {
+.profile-shell .btn--outline,
+.profile-card .btn--outline {
   width: 100%;
   justify-content: center;
   margin-top: 24px;
@@ -27,7 +28,11 @@
   color: var(--c-text);
 }
 
-.btn--outline:hover { border-color: var(--c-green-600); color: var(--c-green-700); }
+.profile-shell .btn--outline:hover,
+.profile-card .btn--outline:hover {
+  border-color: var(--c-green-600);
+  color: var(--c-green-700);
+}
 
 @media (max-width: 1000px) {
   .profile-columns { grid-template-columns: 1fr; }

@@ -1,0 +1,17 @@
+/* Privacy Banner */
+.privacy-banner {
+  background: transparent;
+  border: none;
+  color: var(--c-muted);
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 4px 0;
+  display: block;
+  text-align: center;
+  margin-top: 12px;
+}
+
+.privacy-banner:hover {
+  color: var(--c-text);
+}

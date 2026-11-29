@@ -44,7 +44,7 @@ export const DEFAULT_ITEMS = [
         category: "Books",
         condition: "Like New",
         listingType: "Donation",
-        status: "Available",
+        status: "Completed",
         donorId: "usr_donor",
         donorName: "Maria Santos",
         distanceKm: 2.1,
@@ -253,7 +253,7 @@ export const DEFAULT_REPORTS = [
         reporterName: "Carlos Diaz",
         reason: "Damaged or unsafe item",
         details: "Left front leg appears slightly wobbly in the photo. Please ask donor to confirm safety.",
-        status: "Open",
+        status: "Pending",
         createdAt: "Nov 24, 2026, 1:20 PM",
     },
     {
@@ -265,6 +265,10 @@ export const DEFAULT_REPORTS = [
         details: "Checked previous listing, believed it might be size S rather than M.",
         status: "Dismissed",
         createdAt: "Nov 22, 2026, 9:45 AM",
+        reviewedBy: "Alex Chen",
+        reviewedAt: "Nov 22, 2026, 10:15 AM",
+        resolutionAction: "Dismissed",
+        resolutionNote: "Verified with donor; sizing tag clearly confirms unisex M.",
     },
 ];
 export const DEFAULT_LOGS = [
@@ -415,13 +419,21 @@ export function updateItem(itemId, updates) {
         });
     }
 }
-export function setItemHidden(itemId, hidden) {
+export function setItemHidden(itemId, hidden, actorName = "Admin") {
     const items = getItems();
     const index = items.findIndex((i) => i.id === itemId);
-    if (index !== -1) {
-        items[index].hidden = hidden;
-        saveItems(items);
+    if (index === -1) {
+        return { success: false, error: "Item not found." };
     }
+    items[index].hidden = hidden;
+    saveItems(items);
+    addAuditLog({
+        actor: actorName,
+        role: "System Administrator",
+        action: hidden ? "Item Listing Hidden" : "Item Listing Restored",
+        details: `${hidden ? "Hidden from public view" : "Restored to active catalog"}: "${items[index].title}" (#${itemId})`,
+    });
+    return { success: true };
 }
 export function deleteItem(itemId, actorName = "Donor") {
     const items = getItems();
@@ -445,51 +457,171 @@ export function getRequests() {
 export function saveRequests(requests) {
     writeToStorage(REQUESTS_KEY, requests);
 }
+export function hasUserRequestedItem(userId, itemId) {
+    const requests = getRequests();
+    return requests.some((r) => r.itemId === itemId &&
+        r.requesterId === userId &&
+        (r.status === "Pending" || r.status === "Accepted" || r.status === "Reserved"));
+}
+export function canRequestItem(userId, item) {
+    if (item.donorId === userId) {
+        return { canRequest: false, reason: "You are the provider of this item." };
+    }
+    if (item.status !== "Available" && item.status !== "Requested") {
+        return { canRequest: false, reason: `This item is currently ${item.status} and not accepting new requests.` };
+    }
+    if (hasUserRequestedItem(userId, item.id)) {
+        return { canRequest: false, reason: "You already have an active request submitted for this item." };
+    }
+    return { canRequest: true };
+}
+export function syncItemStatusFromRequests(itemId) {
+    const items = getItems();
+    const item = items.find((i) => i.id === itemId);
+    if (!item)
+        return;
+    // If item is already completed (donated/exchanged), do not regress its status
+    if (item.status === "Completed" || item.status === "Donated" || item.status === "Exchanged") {
+        return;
+    }
+    const requests = getRequests().filter((r) => r.itemId === itemId);
+    // 1. Any request Completed? (Only promote to Completed if currently Reserved/Requested)
+    const hasCompleted = requests.some((r) => r.status === "Completed");
+    if (hasCompleted && (item.status === "Reserved" || item.status === "Requested" || item.status === "Available")) {
+        item.status = "Completed";
+        saveItems(items);
+        return;
+    }
+    // 2. Any request Accepted or Reserved?
+    const hasReserved = requests.some((r) => r.status === "Accepted" || r.status === "Reserved");
+    if (hasReserved) {
+        if (item.status !== "Reserved") {
+            item.status = "Reserved";
+            saveItems(items);
+        }
+        return;
+    }
+    // 3. Any request Pending?
+    const hasPending = requests.some((r) => r.status === "Pending");
+    if (hasPending) {
+        if (item.status !== "Requested") {
+            item.status = "Requested";
+            saveItems(items);
+        }
+        return;
+    }
+    // 4. No active requests (all requests are Rejected or Cancelled, or none exist)
+    if (item.status === "Requested" || item.status === "Reserved") {
+        item.status = "Available";
+        saveItems(items);
+    }
+}
 export function createRequest(request) {
+    const items = getItems();
+    const item = items.find((i) => i.id === request.itemId);
+    if (!item) {
+        return { success: false, error: "Item not found." };
+    }
+    const check = canRequestItem(request.requesterId, item);
+    if (!check.canRequest) {
+        return { success: false, error: check.reason };
+    }
     const requests = getRequests();
     requests.unshift(request);
     saveRequests(requests);
-    // Update item status to Requested
-    updateItemStatus(request.itemId, "Requested");
+    syncItemStatusFromRequests(request.itemId);
     addAuditLog({
         actor: request.requesterName,
         role: "Community Member",
         action: `${request.type} Created`,
         details: `Requested "${request.itemTitle}" from ${request.donorName}`,
     });
+    return { success: true };
 }
 export function updateRequestStatus(requestId, status, actorName = "Item Donor") {
     const requests = getRequests();
     const req = requests.find((r) => r.id === requestId);
     if (!req)
-        return undefined;
+        return { success: false, error: "Request not found." };
+    if (status === "Accepted" || status === "Reserved") {
+        // Check if another request for the same item is already accepted/reserved
+        const conflicting = requests.find((r) => r.itemId === req.itemId &&
+            r.id !== req.id &&
+            (r.status === "Accepted" || r.status === "Reserved"));
+        if (conflicting) {
+            return {
+                success: false,
+                error: `Cannot accept: Item is already reserved for ${conflicting.requesterName}.`,
+            };
+        }
+    }
     req.status = status;
     saveRequests(requests);
-    if (status === "Accepted") {
-        updateItemStatus(req.itemId, "Reserved");
-    }
-    else if (status === "Rejected") {
-        updateItemStatus(req.itemId, "Available");
-    }
-    else if (status === "Completed") {
-        updateItemStatus(req.itemId, "Completed");
-    }
+    syncItemStatusFromRequests(req.itemId);
     addAuditLog({
         actor: actorName,
         role: "Item Donor / Provider",
         action: `Request ${status}`,
         details: `Request for "${req.itemTitle}" marked as ${status}`,
     });
-    return req;
+    return { success: true, request: req };
+}
+export function cancelRequest(requestId, actorName = "Requester") {
+    const requests = getRequests();
+    const req = requests.find((r) => r.id === requestId);
+    if (!req)
+        return { success: false, error: "Request not found." };
+    if (req.status === "Completed") {
+        return { success: false, error: "Completed exchanges cannot be cancelled." };
+    }
+    if (req.status === "Cancelled" || req.status === "Rejected") {
+        return { success: false, error: "This request is already closed." };
+    }
+    req.status = "Cancelled";
+    saveRequests(requests);
+    syncItemStatusFromRequests(req.itemId);
+    addAuditLog({
+        actor: actorName,
+        role: "Community Member",
+        action: "Request Cancelled",
+        details: `Cancelled request for "${req.itemTitle}" from ${req.donorName}`,
+    });
+    return { success: true, request: req };
 }
 // ------------------- REPORTS -------------------
 export function getReports() {
-    return readFromStorage(REPORTS_KEY, DEFAULT_REPORTS);
+    const reports = readFromStorage(REPORTS_KEY, DEFAULT_REPORTS);
+    // Normalize legacy status strings
+    reports.forEach((r) => {
+        if (r.status === "Open") {
+            r.status = "Pending";
+        }
+        else if (r.status === "Listing Removed") {
+            r.status = "Resolved";
+            r.resolutionAction = "Listing Removed";
+        }
+    });
+    return reports;
 }
 export function saveReports(reports) {
     writeToStorage(REPORTS_KEY, reports);
 }
+export function hasUserReportedItem(userKey, itemId) {
+    const reports = getReports();
+    const key = userKey.toLowerCase();
+    return reports.some((r) => r.itemId === itemId &&
+        ((r.reporterId && r.reporterId.toLowerCase() === key) ||
+            r.reporterName.toLowerCase() === key) &&
+        (r.status === "Pending" || r.status === "Under Review"));
+}
 export function submitReport(report) {
+    const key = report.reporterId || report.reporterName;
+    if (hasUserReportedItem(key, report.itemId)) {
+        return {
+            success: false,
+            error: "You already have an active report submitted for this item.",
+        };
+    }
     const reports = getReports();
     reports.unshift(report);
     saveReports(reports);
@@ -497,25 +629,56 @@ export function submitReport(report) {
         actor: report.reporterName,
         role: "Community Member",
         action: "Listing Reported",
-        details: `Reported "${report.itemTitle}" for: ${report.reason}`,
+        details: `Reported "${report.itemTitle}" (#${report.itemId}) for: ${report.reason}`,
     });
+    return { success: true };
 }
-export function resolveReport(reportId, status, moderatorName = "Alex Chen") {
+export function updateReportStatus(reportId, newStatus, options = {}) {
     const reports = getReports();
     const rep = reports.find((r) => r.id === reportId);
     if (!rep)
-        return;
-    rep.status = status;
+        return { success: false, error: "Report not found." };
+    // Prevent conflicting duplicate resolution unless moving back to Under Review
+    if ((rep.status === "Resolved" || rep.status === "Dismissed") &&
+        (newStatus === "Resolved" || newStatus === "Dismissed")) {
+        return { success: false, error: `Report is already marked as ${rep.status}.` };
+    }
+    const { resolutionAction, resolutionNote, moderatorName = "Alex Chen", } = options;
+    const now = new Date();
+    const dateStr = `${now.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}`;
+    rep.status = newStatus;
+    rep.reviewedBy = moderatorName;
+    rep.reviewedAt = dateStr;
+    if (resolutionAction)
+        rep.resolutionAction = resolutionAction;
+    if (resolutionNote)
+        rep.resolutionNote = resolutionNote;
     saveReports(reports);
-    if (status === "Listing Removed") {
+    if (resolutionAction === "Listing Removed") {
         setItemHidden(rep.itemId, true);
     }
     addAuditLog({
         actor: moderatorName,
         role: "Community Moderator",
-        action: `Report ${status}`,
-        details: `Report on "${rep.itemTitle}" resolved as ${status}`,
+        action: `Report ${newStatus}`,
+        details: `Report #${rep.id} on "${rep.itemTitle}" marked ${newStatus}${resolutionAction ? ` (${resolutionAction})` : ""}${resolutionNote ? `: ${resolutionNote}` : ""}`,
     });
+    return { success: true, report: rep };
+}
+export function resolveReport(reportId, status, moderatorName = "Alex Chen") {
+    if (status === "Listing Removed") {
+        updateReportStatus(reportId, "Resolved", {
+            resolutionAction: "Listing Removed",
+            resolutionNote: "Listing removed from feed due to community guidelines violation.",
+            moderatorName,
+        });
+    }
+    else {
+        updateReportStatus(reportId, status, {
+            resolutionAction: status === "Dismissed" ? "Dismissed" : "No Action Needed",
+            moderatorName,
+        });
+    }
 }
 // ------------------- AUDIT LOGS -------------------
 export function getAuditLogs() {
@@ -552,12 +715,23 @@ export function addUser(user) {
     }
 }
 export function toggleUserStatus(userId, actorName = "Admin", actorId) {
-    if (actorId && actorId === userId)
-        return;
+    if (actorId && actorId === userId) {
+        return {
+            success: false,
+            error: "You cannot suspend your own account to avoid administrative lockout.",
+        };
+    }
     const users = getUsers();
     const user = users.find((u) => u.id === userId);
-    if (!user || user.id === actorId)
-        return;
+    if (!user) {
+        return { success: false, error: "User not found." };
+    }
+    if (actorId && user.id === actorId) {
+        return {
+            success: false,
+            error: "You cannot suspend your own account to avoid administrative lockout.",
+        };
+    }
     user.status = user.status === "Active" ? "Suspended" : "Active";
     writeToStorage(USERS_KEY, users);
     addAuditLog({
@@ -566,4 +740,28 @@ export function toggleUserStatus(userId, actorName = "Admin", actorId) {
         action: `User ${user.status === "Active" ? "Reactivated" : "Suspended"}`,
         details: `${user.name} (${user.email}) status changed to ${user.status}`,
     });
+    return { success: true, user };
+}
+export function updateUserRole(userId, newRole, actorName = "Admin", actorId) {
+    if (actorId && actorId === userId && newRole !== "System Administrator") {
+        return {
+            success: false,
+            error: "You cannot demote your own administrator account to prevent lockout.",
+        };
+    }
+    const users = getUsers();
+    const user = users.find((u) => u.id === userId);
+    if (!user) {
+        return { success: false, error: "User not found." };
+    }
+    const oldRole = user.role;
+    user.role = newRole;
+    writeToStorage(USERS_KEY, users);
+    addAuditLog({
+        actor: actorName,
+        role: "System Administrator",
+        action: "User Role Updated",
+        details: `Updated ${user.name} (${user.email}) role from "${oldRole}" to "${newRole}"`,
+    });
+    return { success: true, user };
 }

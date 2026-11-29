@@ -319,6 +319,29 @@ export function addUserTransaction(userId, tx) {
     txs.unshift(tx);
     saveUserTransactions(userId, txs);
 }
+export function getAllPlatformTransactions() {
+    const users = [
+        ...Object.values(DEMO_USERS),
+        ...getRegisteredUsers().map((r) => r.profile),
+    ];
+    const userMap = new Map();
+    users.forEach((u) => userMap.set(u.id, { name: u.name, role: u.role }));
+    const txMap = new Map();
+    users.forEach((u) => {
+        const txs = getUserTransactions(u.id);
+        txs.forEach((t) => {
+            const uInfo = userMap.get(u.id);
+            const enriched = {
+                ...t,
+                userId: u.id,
+                userName: t.userName || uInfo?.name || "Resident",
+                userRole: t.userRole || uInfo?.role || "Community Member",
+            };
+            txMap.set(t.id, enriched);
+        });
+    });
+    return Array.from(txMap.values());
+}
 // ----------------- NOTIFICATIONS STORAGE -----------------
 const DEFAULT_NOTIFICATIONS = {
     usr_member: [
@@ -475,7 +498,8 @@ export function getUserNotifications(userId) {
     catch (e) {
         console.warn("Failed to read notifications", e);
     }
-    return DEFAULT_NOTIFICATIONS[userId] || DEFAULT_NOTIFICATIONS.usr_member;
+    const defaults = DEFAULT_NOTIFICATIONS[userId] || DEFAULT_NOTIFICATIONS.usr_member;
+    return defaults.map((n) => ({ ...n }));
 }
 export function saveUserNotifications(userId, notifs) {
     try {
@@ -514,8 +538,10 @@ export function addUserNotification(userId, notif) {
         title: notif.title,
         message: notif.message,
         date: dateStr,
+        timestamp: now.toISOString(),
         read: notif.read ?? false,
         tag: notif.tag || "General",
+        type: notif.type,
     };
     notifs.unshift(newNotif);
     saveUserNotifications(userId, notifs);
@@ -615,7 +641,7 @@ export function getUserActivities(user) {
         },
     ];
     if (active.role === "Community Moderator") {
-        const openReports = getReports().filter((r) => r.status === "Open").length;
+        const openReports = getReports().filter((r) => r.status === "Pending" || r.status === "Under Review").length;
         activities.push({
             id: "moderation_reports",
             title: "Moderation tasks",

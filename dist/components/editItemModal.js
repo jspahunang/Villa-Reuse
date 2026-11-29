@@ -1,5 +1,6 @@
 import { updateItem, deleteItem } from "../data/systemStore.js";
 import { getActiveUser, addUserNotification } from "../data/profileData.js";
+import { showToast, showConfirm } from "./toast.js";
 function escapeHtml(value) {
     const div = document.createElement("div");
     div.textContent = value;
@@ -236,19 +237,21 @@ export function openEditItemModal(item, onSaved, onDeleted) {
     });
     // Delete listing action
     deleteBtn?.addEventListener("click", () => {
-        if (confirm(`Are you sure you want to permanently delete "${item.title}"? This cannot be undone.`)) {
+        showConfirm(`Permanently delete "${item.title}"? This cannot be undone.`, () => {
             deleteItem(item.id, activeUser.name);
             addUserNotification(activeUser.id, {
                 title: "Listing Removed",
                 message: `Your listing "${item.title}" has been removed.`,
                 tag: "Item",
+                type: "item",
             });
+            showToast(`Listing "${item.title}" deleted.`, { type: "info" });
             closeEditItemModal();
             if (onDeleted)
                 onDeleted();
             else if (onSaved)
                 onSaved({ ...item, hidden: true });
-        }
+        }, { confirmDanger: true });
     });
     // Submit save
     form?.addEventListener("submit", (e) => {
@@ -262,7 +265,7 @@ export function openEditItemModal(item, onSaved, onDeleted) {
         const descInput = document.getElementById("edit-description");
         const newTitle = titleInput.value.trim();
         if (!newTitle) {
-            alert("Please enter a title for the item.");
+            showToast("Please enter a title for the item.", { type: "warning" });
             titleInput.focus();
             return;
         }
@@ -283,7 +286,9 @@ export function openEditItemModal(item, onSaved, onDeleted) {
             title: "Listing Updated",
             message: `Your listing "${newTitle}" has been updated.`,
             tag: "Item",
+            type: "item",
         });
+        showToast(`Listing "${newTitle}" updated successfully!`, { type: "success" });
         closeEditItemModal();
         if (onSaved)
             onSaved({ ...item, ...updates });

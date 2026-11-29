@@ -1,6 +1,7 @@
 import type { Item, Category, ItemCondition, ListingType, ItemStatus } from "../types.js";
 import { updateItem, deleteItem } from "../data/systemStore.js";
 import { getActiveUser, addUserNotification } from "../data/profileData.js";
+import { showToast, showConfirm } from "./toast.js";
 
 function escapeHtml(value: string): string {
   const div = document.createElement("div");
@@ -253,17 +254,23 @@ export function openEditItemModal(
 
   // Delete listing action
   deleteBtn?.addEventListener("click", () => {
-    if (confirm(`Are you sure you want to permanently delete "${item.title}"? This cannot be undone.`)) {
-      deleteItem(item.id, activeUser.name);
-      addUserNotification(activeUser.id, {
-        title: "Listing Removed",
-        message: `Your listing "${item.title}" has been removed.`,
-        tag: "Item",
-      });
-      closeEditItemModal();
-      if (onDeleted) onDeleted();
-      else if (onSaved) onSaved({ ...item, hidden: true });
-    }
+    showConfirm(
+      `Permanently delete "${item.title}"? This cannot be undone.`,
+      () => {
+        deleteItem(item.id, activeUser.name);
+        addUserNotification(activeUser.id, {
+          title: "Listing Removed",
+          message: `Your listing "${item.title}" has been removed.`,
+          tag: "Item",
+          type: "item",
+        });
+        showToast(`Listing "${item.title}" deleted.`, { type: "info" });
+        closeEditItemModal();
+        if (onDeleted) onDeleted();
+        else if (onSaved) onSaved({ ...item, hidden: true });
+      },
+      { confirmDanger: true }
+    );
   });
 
   // Submit save
@@ -280,7 +287,7 @@ export function openEditItemModal(
 
     const newTitle = titleInput.value.trim();
     if (!newTitle) {
-      alert("Please enter a title for the item.");
+      showToast("Please enter a title for the item.", { type: "warning" });
       titleInput.focus();
       return;
     }
@@ -304,8 +311,10 @@ export function openEditItemModal(
       title: "Listing Updated",
       message: `Your listing "${newTitle}" has been updated.`,
       tag: "Item",
+      type: "item",
     });
 
+    showToast(`Listing "${newTitle}" updated successfully!`, { type: "success" });
     closeEditItemModal();
     if (onSaved) onSaved({ ...item, ...updates });
   });

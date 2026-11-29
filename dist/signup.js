@@ -1,6 +1,13 @@
-import { DEMO_USERS, setActiveUser, addUserTransaction, addUserNotification, saveRegisteredUser, } from "./data/profileData.js";
+import { DEMO_USERS, setActiveUser, addUserTransaction, addUserNotification, saveRegisteredUser, getRegisteredUsers, } from "./data/profileData.js";
 import { addUser } from "./data/systemStore.js";
 import { syncNavigation } from "./components/navigation.js";
+import { isLoggedIn } from "./components/routeGuard.js";
+const DEMO_EMAILS = new Set([
+    "member@villareuse.org",
+    "donor@villareuse.org",
+    "moderator@villareuse.org",
+    "admin@villareuse.org",
+]);
 const ROLE_REDIRECT = {
     member: "index.html",
     donor: "requests.html",
@@ -15,8 +22,16 @@ function computeInitials(name) {
         return parts[0].substring(0, 2).toUpperCase();
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
+function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+}
 function bootstrap() {
     syncNavigation();
+    // If already logged in, redirect to home
+    if (isLoggedIn()) {
+        // Don't redirect from signup — user may want to create another account
+        // But show a notice instead
+    }
     // 1-Click Demo Login
     const demoButtons = document.querySelectorAll("[data-demo-role]");
     demoButtons.forEach((btn) => {
@@ -43,6 +58,7 @@ function bootstrap() {
         alertBox.textContent = message;
         alertBox.className = `signup-alert ${isError ? "signup-alert--error" : "signup-alert--success"}`;
         alertBox.style.display = "block";
+        alertBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     function hideAlert() {
         if (alertBox)
@@ -55,27 +71,64 @@ function bootstrap() {
             const nameInput = document.getElementById("signup-name");
             const emailInput = document.getElementById("signup-email");
             const passwordInput = document.getElementById("signup-password");
+            const confirmPasswordInput = document.getElementById("signup-confirm-password");
             const neighborhoodSelect = document.getElementById("signup-neighborhood");
             const roleSelect = document.getElementById("signup-role");
             const submitBtn = document.getElementById("signup-submit-btn");
             const name = nameInput?.value.trim() || "";
             const email = emailInput?.value.trim().toLowerCase() || "";
             const password = passwordInput?.value.trim() || "";
+            const confirmPassword = confirmPasswordInput?.value.trim() || "";
             const neighborhood = neighborhoodSelect?.value || "Downtown Villa";
             const role = roleSelect?.value || "Community Member";
-            if (!name) {
-                showAlert("Please enter your full name.", true);
+            // --- Validation ---
+            if (!name || name.length < 2) {
+                showAlert("Please enter your full name (at least 2 characters).", true);
                 nameInput?.focus();
                 return;
             }
-            if (!email || !email.includes("@")) {
-                showAlert("Please enter a valid email address.", true);
+            if (name.length > 60) {
+                showAlert("Name is too long. Please use a shorter name.", true);
+                nameInput?.focus();
+                return;
+            }
+            if (!email || !isValidEmail(email)) {
+                showAlert("Please enter a valid email address (e.g. yourname@example.com).", true);
                 emailInput?.focus();
                 return;
             }
-            if (!password || password.length < 4) {
-                showAlert("Please choose a password with at least 4 characters.", true);
+            // Block demo email addresses
+            if (DEMO_EMAILS.has(email)) {
+                showAlert("This email is reserved for a demo account. Use a different email or sign in directly below.", true);
+                emailInput?.focus();
+                return;
+            }
+            // Check for duplicate email in registered users
+            const existingUsers = getRegisteredUsers();
+            const duplicate = existingUsers.find((u) => u.profile.email.toLowerCase() === email);
+            if (duplicate) {
+                showAlert(`An account with this email already exists (${duplicate.profile.name}). Please sign in instead.`, true);
+                emailInput?.focus();
+                return;
+            }
+            if (!password || password.length < 6) {
+                showAlert("Please choose a password with at least 6 characters.", true);
                 passwordInput?.focus();
+                return;
+            }
+            if (password.length > 72) {
+                showAlert("Password is too long. Please use a shorter password.", true);
+                passwordInput?.focus();
+                return;
+            }
+            if (confirmPasswordInput && confirmPassword !== password) {
+                showAlert("Passwords do not match. Please re-enter your password.", true);
+                confirmPasswordInput?.focus();
+                return;
+            }
+            if (!neighborhood) {
+                showAlert("Please select your neighborhood or district.", true);
+                neighborhoodSelect?.focus();
                 return;
             }
             const newUserId = `usr_${Date.now()}`;

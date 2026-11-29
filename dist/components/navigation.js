@@ -1,5 +1,5 @@
 import { getActiveUser, getUserNotifications } from "../data/profileData.js";
-import { openActivityModal } from "./activityModal.js";
+import { openNotifPanel } from "./notificationPanel.js";
 export function syncNavigation(user) {
     const activeUser = user || getActiveUser();
     // 1. Sync Header Avatar & Profile Click
@@ -59,7 +59,7 @@ export function syncNavigation(user) {
             badge.style.display = "none";
         }
         notifBtn.onclick = () => {
-            openActivityModal("notifications", () => {
+            openNotifPanel(() => {
                 syncNavigation(activeUser);
             });
         };

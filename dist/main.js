@@ -5,6 +5,7 @@ import { filterItems, sortItems, renderItemGrid } from "./components/itemGrid.js
 import { openItemModal } from "./components/itemModal.js";
 import { syncNavigation } from "./components/navigation.js";
 import { mountLogout } from "./components/auth.js";
+import { requireAccess } from "./components/routeGuard.js";
 function requireElement(id) {
     const el = document.getElementById(id);
     if (!el)
@@ -12,6 +13,9 @@ function requireElement(id) {
     return el;
 }
 function bootstrap() {
+    // Session guard: redirect to login if not authenticated
+    if (!requireAccess("authenticated"))
+        return;
     syncNavigation();
     mountLogout();
     const grid = requireElement("item-grid");

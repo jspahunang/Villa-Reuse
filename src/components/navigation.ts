@@ -1,6 +1,6 @@
 import type { Profile } from "../data/profileData.js";
 import { getActiveUser, getUserNotifications } from "../data/profileData.js";
-import { openActivityModal } from "./activityModal.js";
+import { openNotifPanel } from "./notificationPanel.js";
 
 export function syncNavigation(user?: Profile): Profile {
   const activeUser = user || getActiveUser();
@@ -68,7 +68,7 @@ export function syncNavigation(user?: Profile): Profile {
     }
 
     notifBtn.onclick = () => {
-      openActivityModal("notifications", () => {
+      openNotifPanel(() => {
         syncNavigation(activeUser);
       });
     };

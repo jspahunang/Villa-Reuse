@@ -21,8 +21,8 @@ export function createItemCard(item) {
     <div class="card__body">
       <div class="card__meta">
         <span class="card__tag">${escapeHtml(item.category)}</span>
-        <span class="card__type-pill ${typeBadgeClass}">${isExchange ? "Exchange" : "Free Donation"}</span>
-        <span>${escapeHtml(item.postedAgo)}</span>
+        <span class="card__type-pill ${typeBadgeClass}">${isExchange ? "Exchange" : "Donation"}</span>
+        <span class="card__time">${escapeHtml(item.postedAgo)}</span>
       </div>
       <h3 class="card__title">${escapeHtml(item.title)}</h3>
       <p class="card__details">${escapeHtml(item.details || `${item.condition} condition`)}</p>
